@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Бонусы от Банков</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        :root {
+            --bg: #000000;
+            --card: #1c1c1e;
+            --card-light: #2c2c2e;
+            --text: #ffffff;
+            --text-muted: #8e8e93;
+            --green: #30d158;
+            --blue: #0a84ff;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            overflow-x: hidden;
+            padding-bottom: 100px;
+        }
+
+        /* Плавные переходы экранов */
+        .screen {
+            display: none;
+            flex-direction: column;
+            min-height: 100vh;
+            padding: 24px 20px;
+            animation: fadeSlide 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .screen.active { display: flex; }
+
+        @keyframes fadeSlide {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Шаги онбординга */
+        .onboarding-wrap {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            max-width: 420px;
+            width: 100%;
+            margin: 0 auto;
+        }
+        .step-badge {
+            align-self: flex-start;
+            background: var(--card);
+            color: var(--text-muted);
+            font-size: 12px;
+            font-weight: 600;
+            padding: 6px 12px;
+            border-radius: 12px;
+            margin-bottom: 18px;
+            border: 1px solid rgba(255,255,255,0.06);
+        }
+        .big-title {
+            font-size: 32px;
+            font-weight: 800;
+            line-height: 1.1;
+            letter-spacing: -0.8px;
+            margin-bottom: 10px;
+        }
+        .sub-title {
+            font-size: 15px;
+            color: var(--text-muted);
+            line-height: 1.4;
+            margin-bottom: 28px;
+        }
+
+        /* Кнопки выбора */
+        .choice-btn {
+            width: 100%;
+            background: var(--card);
+            border: 1px solid rgba(255,255,255,0.07);
+            color: var(--text);
+            border-radius: 22px;
+            padding: 18px 20px;
+            font-size: 16px;
+            font-weight: 600;
+            text-align: left;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            cursor: pointer;
+            transition: transform 0.15s ease, background 0.2s;
+        }
+        .choice-btn:active { transform: scale(0.97); background: var(--card-light); }
+        .choice-btn.primary {
+            background: var(--text);
+            color: var(--bg);
+            border: none;
+            justify-content: center;
+            font-weight: 700;
+        }
+        .choice-btn.primary:active { opacity: 0.85; }
+        .choice-btn .emoji { font-size: 22px; margin-right: 12px; }
+        .choice-left { display: flex; align-items: center; }
+        .arrow { color: var(--text-muted); font-size: 20px; }
+
+        /* Экран отказа 18- */
+        .deny-box {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            max-width: 360px;
+            margin: 0 auto;
+        }
+        .deny-icon {
+            font-size: 64px;
+            margin-bottom: 20px;
+        }
+
+        /* Главный экран / Дашборд */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 14px;
+        }
+        .header h1 { font-size: 26px; font-weight: 800; letter-spacing: -0.5px; }
+        .avatar { width: 42px; height: 42px; border-radius: 50%; background: #2c2c2e; display: flex; justify-content: center; align-items: center; font-size: 20px; border: 1px solid rgba(255,255,255,0.1); }
+
+        /* Персональный баннер */
+        .personal-banner {
+            background: linear-gradient(135deg, #1e293b, #1c1c1e);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 20px;
+            padding: 14px 16px;
+            margin-bottom: 16px;
+            font-size: 13px;
+            color: #cbd5e1;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .personal-banner b { color: #fff; }
+        .reset-link { color: var(--blue); font-size: 12px; text-decoration: none; font-weight: 600; }
+
+        /* Карусель офферов */
+        .carousel {
+            display: flex;
+            overflow-x: auto;
+            gap: 14px;
+            padding: 4px 0 16px 0;
+            scroll-snap-type: x mandatory;
+            scrollbar-width: none;
+        }
+        .carousel::-webkit-scrollbar { display: none; }
+        .slide {
+            min-width: 82%;
+            height: 190px;
+            background: linear-gradient(145deg, #2c2c2e, #161618);
+            border-radius: 26px;
+            padding: 20px;
+            scroll-snap-align: center;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            position: relative;
+            overflow: hidden;
+            border: 1px solid rgba(255,255,255,0.07);
+        }
+        .slide::before {
+            content: ''; position: absolute; top: -40%; right: -15%; width: 140px; height: 140px;
+            background: rgba(255,255,255,0.12); filter: blur(45px); border-radius: 50%;
+        }
+        .slide-text { position: relative; z-index: 2; }
+        .slide-title { font-size: 24px; font-weight: 800; line-height: 1.1; margin-bottom: 4px; }
+        .slide-sub { font-size: 12px; color: var(--text-muted); }
+        .slide-btn {
+            align-self: flex-start;
+            background: var(--text);
+            color: var(--bg);
+            padding: 9px 18px;
+            border-radius: 18px;
+            font-weight: 700;
+            font-size: 13px;
+            text-decoration: none;
+            position: relative;
+            z-index: 2;
+        }
+
+        /* Секции */
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 14px 0 10px 0;
+        }
+        .section-title { font-size: 19px; font-weight: 700; }
+        .rating-badge {
+            background: rgba(48, 209, 88, 0.15);
+            color: var(--green);
+            font-size: 12px;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-radius: 12px;
+        }
+
+        /* Список офферов */
+        .list-container { display: flex; flex-direction: column; gap: 10px; }
+        .list-item {
+            background: var(--card);
+            border-radius: 20px;
+            padding: 14px 16px;
+            display: flex;
+            align-items: center;
+            text-decoration: none;
+            color: var(--text);
+            border: 1px solid rgba(255,255,255,0.04);
+            transition: transform 0.15s;
+        }
+        .list-item:active { transform: scale(0.98); background: var(--card-light); }
+        .list-item.recommended {
+            border: 1px solid rgba(48, 209, 88, 0.5);
+            background: rgba(48, 209, 88, 0.08);
+        }
+        .icon-box {
+            width: 46px; height: 46px;
+            background: var(--card-light);
+            border-radius: 14px;
+            display: flex; justify-content: center; align-items: center;
+            font-size: 21px;
+            margin-right: 14px;
+            flex-shrink: 0;
+        }
+        .list-text { flex: 1; }
+        .list-title { font-size: 15px; font-weight: 600; margin-bottom: 2px; }
+        .list-desc { font-size: 12px; color: var(--text-muted); }
+        .chevron { color: var(--text-muted); font-size: 20px; }
+
+        /* Отзывы */
+        .reviews-carousel {
+            display: flex;
+            overflow-x: auto;
+            gap: 12px;
+            padding: 4px 0 12px 0;
+            scroll-snap-type: x mandatory;
+            scrollbar-width: none;
+        }
+        .reviews-carousel::-webkit-scrollbar { display: none; }
+        .review-card {
+            min-width: 230px;
+            max-width: 230px;
+            background: var(--card);
+            border-radius: 20px;
+            padding: 14px;
+            scroll-snap-align: start;
+            border: 1px solid rgba(255,255,255,0.05);
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .review-top { display: flex; align-items: center; gap: 9px; }
+        .review-avatar {
+            width: 34px; height: 34px;
+            border-radius: 50%;
+            background: var(--card-light);
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 700; font-size: 13px;
+        }
+        .review-name { font-size: 13px; font-weight: 600; }
+        .review-stars { font-size: 10px; color: #ffd60a; }
+        .review-text { font-size: 13px; color: #d1d1d6; line-height: 1.35; }
+
+        .show-all-btn {
+            padding: 14px;
+            background: var(--card);
+            border: 1px solid rgba(255,255,255,0.08);
+            color: var(--text);
+            border-radius: 18px;
+            font-size: 14px;
+            font-weight: 600;
+            width: 100%;
+            cursor: pointer;
+            margin-top: 4px;
+        }
+        .all-reviews-container {
+            display: none;
+            flex-direction: column;
+            gap: 8px;
+            margin-top: 10px;
+        }
+        .all-reviews-container.open { display: flex; }
+
+        /* Нижнее меню */
+        .bottom-nav {
+            position: fixed;
+            bottom: 18px;
+            left: 20px;
+            right: 20px;
+            height: 62px;
+            background: rgba(28, 28, 30, 0.85);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-radius: 30px;
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            border: 1px solid rgba(255,255,255,0.12);
+            z-index: 100;
+        }
+        .nav-item {
+            color: var(--text-muted);
+            text-decoration: none;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            font-size: 10px;
+            gap: 3px;
+            background: none;
+            border: none;
+            cursor: pointer;
+        }
+        .nav-item.active { color: var(--text); }
+        .nav-icon { font-size: 18px; }
+
+        .footer-text { text-align: center; font-size: 10px; color: #555; padding: 20px 0 10px 0; line-height: 1.4; }
+    </style>
+</head>
+<body>
+
+    <!-- ЭКРАН 1: ПРИВЕТСТВИЕ И 18+ -->
+    <div class="screen active" id="screen-age">
+        <div class="onboarding-wrap">
+            <div class="step-badge">Шаг 1 из 3</div>
+            <div class="big-title">Привет! 🫡<br>Тут бонусы от банков</div>
+            <div class="sub-title">За открытие счета или карты банки начисляют до 7 000 ₽ на твой счет. Подберем лучший вариант за 10 секунд.</div>
+
+            <button class="choice-btn primary" onclick="confirmAge(true)">Мне есть 18 лет — поехали</button>
+            <button class="choice-btn" onclick="confirmAge(false)" style="justify-content:center;">
+                <span style="color: var(--text-muted);">Мне нет 18</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- ЭКРАН 1.2: ОТКАЗ (НЕТ 18) -->
+    <div class="screen" id="screen-deny">
+        <div class="deny-box">
+            <div class="deny-icon">🔒</div>
+            <div class="big-title" style="font-size:26px;">Приходи через год</div>
+            <div class="sub-title">Банки оформляют счета и карты только с 18 лет. Как только исполнится — возвращайся, бонусы никуда не денутся.</div>
+            <button class="choice-btn" onclick="goScreen('screen-age')" style="justify-content:center; width:100%;">Назад</button>
+        </div>
+    </div>
+
+    <!-- ЭКРАН 2: КТО ТЫ -->
+    <div class="screen" id="screen-type">
+        <div class="onboarding-wrap">
+            <div class="step-badge">Шаг 2 из 3</div>
+            <div class="big-title">Кто ты?</div>
+            <div class="sub-title">Это нужно, чтобы подобрать оффер, который точно одобрят без лишних вопросов.</div>
+
+            <button class="choice-btn" onclick="selectType('freelance')">
+                <div class="choice-left"><span class="emoji">💻</span> Фрилансер / Самозанятый</div>
+                <span class="arrow">›</span>
+            </button>
+            <button class="choice-btn" onclick="selectType('business')">
+                <div class="choice-left"><span class="emoji">🏢</span> Бизнес / ИП / ООО</div>
+                <span class="arrow">›</span>
+            </button>
+            <button class="choice-btn" onclick="selectType('simple')">
+                <div class="choice-left"><span class="emoji">💳</span> Просто хочу бонус / карту</div>
+                <span class="arrow">›</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- ЭКРАН 3: ЧТО ХОЧЕШЬ -->
+    <div class="screen" id="screen-need">
+        <div class="onboarding-wrap">
+            <div class="step-badge">Шаг 3 из 3</div>
+            <div class="big-title">Что тебе интересно?</div>
+            <div class="sub-title">Выбери направление, а мы покажем максимальный бонус и сразу дадим ссылку.</div>
+
+            <button class="choice-btn" onclick="selectNeed('rko')">
+                <div class="choice-left"><span class="emoji">🏦</span> РКО для бизнеса</div>
+                <span class="arrow">›</span>
+            </button>
+            <button class="choice-btn" onclick="selectNeed('regbiz')">
+                <div class="choice-left"><span class="emoji">🚀</span> РегБиз РКО (новым компаниям)</div>
+                <span class="arrow">›</span>
+            </button>
+            <button class="choice-btn" onclick="selectNeed('credit')">
+                <div class="choice-left"><span class="emoji">💎</span> Кредитная карта</div>
+                <span class="arrow">›</span>
+            </button>
+            <button class="choice-btn" onclick="selectNeed('debit')">
+                <div class="choice-left"><span class="emoji">💰</span> Дебетовая карта с бонусом</div>
+                <span class="arrow">›</span>
+            </button>
+            <button class="choice-btn" onclick="selectNeed('all')" style="justify-content:center;">
+                <span style="color: var(--text-muted);">Показать все варианты</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- ЭКРАН 4: ГЛАВНЫЙ ЭКРАН С ОФФЕРАМИ И ОТЗЫВАМИ -->
+    <div class="screen" id="screen-main" style="padding: 20px;">
+        <div class="header">
+            <h1>Привет, 🫡</h1>
+            <div class="avatar">💸</div>
+        </div>
+
+        <div class="personal-banner" id="personalBanner">
+            <div>Подборка для тебя: <b id="bannerText">Все офферы</b></div>
+            <a href="#" class="reset-link" onclick="resetOnboarding()">Изменить</a>
+        </div>
+
+        <!-- Карусель топовых -->
+        <div class="carousel">
+            <div class="slide">
+                <div class="slide-text">
+                    <div class="slide-title">Забирай<br>до 7000 ₽</div>
+                    <div class="slide-sub">За открытие РКО для бизнеса</div>
+                </div>
+                <a href="https://t.fincpanetwork.ru/click/61919/955?erid=2W5zFHPj8YH" target="_blank" class="slide-btn" onclick="haptic()">Оформить</a>
+            </div>
+            <div class="slide">
+                <div class="slide-text">
+                    <div class="slide-title">Бонус<br>на карту</div>
+                    <div class="slide-sub">Дебетовая карта с кэшбэком</div>
+                </div>
+                <a href="https://t.fincpanetwork.ru/click/61919/472?erid=2W5zFGCKW1F" target="_blank" class="slide-btn" onclick="haptic()">Получить</a>
+            </div>
+        </div>
+
+        <!-- Все предложения -->
+        <div class="section-header" id="offers">
+            <div class="section-title">Все предложения</div>
+        </div>
+        <div class="list-container" id="offersList">
+            <a href="https://t.fincpanetwork.ru/click/61919/955?erid=2W5zFHPj8YH" target="_blank" class="list-item" data-id="rko" onclick="haptic()">
+                <div class="icon-box">🏦</div>
+                <div class="list-text">
+                    <div class="list-title">РКО</div>
+                    <div class="list-desc">Расчетный счет для ИП и ООО</div>
+                </div>
+                <div class="chevron">›</div>
+            </a>
+
+            <a href="https://t.fincpanetwork.ru/click/61919/955?erid=2W5zFHPj8YH" target="_blank" class="list-item" data-id="regbiz" onclick="haptic()">
+                <div class="icon-box">🚀</div>
+                <div class="list-text">
+                    <div class="list-title">РегБиз</div>
+                    <div class="list-desc">Быстрое открытие счета для новых компаний</div>
+                </div>
+                <div class="chevron">›</div>
+            </a>
+
+            <a href="https://tbank-online.com/baf/5PQD6rwDuj7" target="_blank" class="list-item" data-id="credit" onclick="haptic()">
+                <div class="icon-box">💳</div>
+                <div class="list-text">
+                    <div class="list-title">Кредитная карта</div>
+                    <div class="list-desc">Льготный период и бонусы на старте</div>
+                </div>
+                <div class="chevron">›</div>
+            </a>
+
+            <a href="https://t.fincpanetwork.ru/click/61919/472?erid=2W5zFGCKW1F" target="_blank" class="list-item" data-id="debit" onclick="haptic()">
+                <div class="icon-box">💰</div>
+                <div class="list-text">
+                    <div class="list-title">Дебетовая карта</div>
+                    <div class="list-desc">Кэшбэк, бесплатное обслуживание и бонус</div>
+                </div>
+                <div class="chevron">›</div>
+            </a>
+        </div>
+
+        <!-- Отзывы -->
+        <div class="section-header" id="reviews" style="margin-top:22px;">
+            <div class="section-title">Отзывы</div>
+            <div class="rating-badge">4.9 ★ · 100 отзывов</div>
+        </div>
+        <div class="reviews-carousel" id="reviewsCarousel"></div>
+        <button class="show-all-btn" id="toggleReviewsBtn" onclick="toggleAllReviews()">Показать все 100 отзывов</button>
+        <div class="all-reviews-container" id="allReviewsContainer"></div>
+
+        <div class="footer-text">
+            18+. Счета и карты открываются только для личного использования.<br>Передача третьим лицам запрещена (ст. 115-ФЗ).
+        </div>
+
+        <!-- Нижнее меню -->
+        <div class="bottom-nav">
+            <button class="nav-item active" onclick="scrollToTop()">
+                <span class="nav-icon">🏠</span>
+                <span>Главная</span>
+            </button>
+            <button class="nav-item" onclick="scrollToId('offers')">
+                <span class="nav-icon">💳</span>
+                <span>Офферы</span>
+            </button>
+            <button class="nav-item" onclick="scrollToId('reviews')">
+                <span class="nav-icon">⭐</span>
+                <span>Отзывы</span>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        let tg = window.Telegram.WebApp;
+        if (tg) {
+            tg.expand();
+            tg.setHeaderColor('#000000');
+            tg.setBackgroundColor('#000000');
+        }
+
+        function haptic() {
+            if (tg && tg.HapticFeedback) {
+                tg.HapticFeedback.impactOccurred('light');
+            }
+        }
+
+        let userState = {
+            age: null,
+            type: null,
+            need: null
+        };
+
+        function goScreen(id) {
+            haptic();
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function confirmAge(isAdult) {
+            userState.age = isAdult;
+            if (isAdult) {
+                goScreen('screen-type');
+            } else {
+                goScreen('screen-deny');
+            }
+        }
+
+        function selectType(type) {
+            userState.type = type;
+            goScreen('screen-need');
+        }
+
+        function selectNeed(need) {
+            userState.need = need;
+            applyPersonalization();
+            goScreen('screen-main');
+        }
+
+        function applyPersonalization() {
+            const bannerText = document.getElementById('bannerText');
+            const items = document.querySelectorAll('#offersList .list-item');
+            items.forEach(i => i.classList.remove('recommended'));
+
+            let text = 'Все офферы';
+            if (userState.type === 'business') text = 'Бизнес / ИП';
+            if (userState.type === 'freelance') text = 'Фриланс / Самозанятость';
+            if (userState.type === 'simple') text = 'Карты и бонусы';
+
+            if (userState.need && userState.need !== 'all') {
+                const map = {
+                    rko: 'РКО для бизнеса',
+                    regbiz: 'РегБиз РКО',
+                    credit: 'Кредитная карта',
+                    debit: 'Дебетовая карта'
+                };
+                text = map[userState.need] || text;
+
+                // Подсвечиваем выбранный оффер
+                const target = document.querySelector(`#offersList .list-item[data-id="${userState.need}"]`);
+                if (target) {
+                    target.classList.add('recommended');
+                    setTimeout(() => {
+                        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }, 300);
+                }
+            } else {
+                // Если выбрал "всё" — подсветим по типу
+                if (userState.type === 'business') {
+                    document.querySelectorAll('#offersList .list-item[data-id="rko"], #offersList .list-item[data-id="regbiz"]').forEach(el => el.classList.add('recommended'));
+                } else if (userState.type === 'freelance') {
+                    document.querySelectorAll('#offersList .list-item[data-id="rko"], #offersList .list-item[data-id="debit"]').forEach(el => el.classList.add('recommended'));
+                } else {
+                    document.querySelectorAll('#offersList .list-item[data-id="debit"], #offersList .list-item[data-id="credit"]').forEach(el => el.classList.add('recommended'));
+                }
+            }
+
+            bannerText.textContent = text;
+        }
+
+        function resetOnboarding() {
+            userState = { age: null, type: null, need: null };
+            goScreen('screen-age');
+        }
+
+        function scrollToTop() {
+            haptic();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function scrollToId(id) {
+            haptic();
+            document.getElementById(id).scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // 100 отзывов из файла
+        const reviews = [
+            { name: "Иван Петрович", text: "Всё чётко, спасибо." },
+            { name: "Мария Сергеевна", text: "Нормально, всё как описано." },
+            { name: "Алексей Николаевич", text: "Всё ок, рекомендую." },
+            { name: "Ольга Владимировна", text: "Быстро и без проблем." },
+            { name: "Дмитрий Александрович", text: "Норм, претензий нет." },
+            { name: "Татьяна Ивановна", text: "Всё хорошо, спасибо большое." },
+            { name: "Сергей Васильевич", text: "Чётко, как договаривались." },
+            { name: "Наталья Андреевна", text: "Всё получила, всё устроило." },
+            { name: "Андрей Игоревич", text: "Нормальный продавец, всё быстро." },
+            { name: "Елена Павловна", text: "Супер, рекомендую." },
+            { name: "Михаил Юрьевич", text: "Всё в порядке, спасибо." },
+            { name: "Анна Дмитриевна", text: "Хорошо, без вопросов." },
+            { name: "Владимир Анатольевич", text: "Всё чётко, +." },
+            { name: "Ирина Олеговна", text: "Довольна, всё как надо." },
+            { name: "Николай Фёдорович", text: "Нормально, буду обращаться ещё." },
+            { name: "Светлана Михайловна", text: "Всё отлично, спасибо." },
+            { name: "Павел Евгеньевич", text: "Без задержек, всё ок." },
+            { name: "Юлия Романовна", text: "Быстро ответили, всё сделали." },
+            { name: "Егор Борисович", text: "Годно, рекомендую." },
+            { name: "Галина Степановна", text: "Всё хорошо, благодарю." },
+            { name: "Артём Валерьевич", text: "Всё чётко, без обмана." },
+            { name: "Людмила Аркадьевна", text: "Нормально, осталась довольна." },
+            { name: "Кирилл Олегович", text: "Быстро и по делу." },
+            { name: "Валентина Петровна", text: "Всё как в описании, спасибо." },
+            { name: "Роман Сергеевич", text: "Ок, вопросов нет." },
+            { name: "Екатерина Андреевна", text: "Хорошая работа, всё устроило." },
+            { name: "Максим Дмитриевич", text: "Чётко, быстро, норм." },
+            { name: "Надежда Ивановна", text: "Спасибо, всё получила." },
+            { name: "Денис Алексеевич", text: "Всё отлично, советую." },
+            { name: "Вера Николаевна", text: "Без проблем, всё хорошо." },
+            { name: "Георгий Михайлович", text: "Нормальный сервис, доволен." },
+            { name: "Любовь Викторовна", text: "Всё быстро, спасибо." },
+            { name: "Станислав Игоревич", text: "Всё чётко, рекомендую." },
+            { name: "Оксана Леонидовна", text: "Хорошо, претензий нет." },
+            { name: "Виктор Павлович", text: "Всё в срок, норм." },
+            { name: "Алла Борисовна", text: "Довольна, спасибо." },
+            { name: "Игорь Васильевич", text: "Нормально, как и обещали." },
+            { name: "Лариса Геннадьевна", text: "Всё отлично, спасибо большое." },
+            { name: "Антон Романович", text: "Быстро, чётко, без лишнего." },
+            { name: "Марина Юрьевна", text: "Всё хорошо, рекомендую." },
+            { name: "Руслан Ильич", text: "Ок, всё получил." },
+            { name: "Софья Александровна", text: "Нормально, всё устроило." },
+            { name: "Леонид Артёмович", text: "Без вопросов, всё на уровне." },
+            { name: "Дарья Тимофеевна", text: "Всё быстро, спасибо." },
+            { name: "Тимур Русланович", text: "Чётко, +рекомендую." },
+            { name: "Зоя Фёдоровна", text: "Хорошо, благодарю." },
+            { name: "Борис Константинович", text: "Всё как договаривались." },
+            { name: "Полина Денисовна", text: "Супер, всё понравилось." },
+            { name: "Фёдор Максимович", text: "Норм, без проблем." },
+            { name: "Тамара Васильевна", text: "Всё хорошо, спасибо." },
+            { name: "Глеб Андреевич", text: "Быстро, всё ок." },
+            { name: "Инна Эдуардовна", text: "Довольна, всё чётко." },
+            { name: "Вадим Леонидович", text: "Нормальный продавец." },
+            { name: "Раиса Захаровна", text: "Всё получила, спасибо." },
+            { name: "Арсений Павлович", text: "Чётко, без задержек." },
+            { name: "Алёна Игоревна", text: "Всё отлично, рекомендую." },
+            { name: "Эдуард Сергеевич", text: "Нормально, претензий нет." },
+            { name: "Нина Александровна", text: "Всё хорошо, спасибо." },
+            { name: "Ярослав Витальевич", text: "Быстро и понятно." },
+            { name: "Евгения Станиславовна", text: "Всё устроило, спасибо." },
+            { name: "Константин Яковлевич", text: "Ок, всё в порядке." },
+            { name: "Диана Рустамовна", text: "Хорошо, всё как надо." },
+            { name: "Матвей Кириллович", text: "Чётко, быстро." },
+            { name: "Лидия Макаровна", text: "Всё нормально, благодарю." },
+            { name: "Аркадий Борисович", text: "Без обмана, всё ок." },
+            { name: "Кристина Вячеславовна", text: "Всё быстро, спасибо." },
+            { name: "Олег Тарасович", text: "Норм, рекомендую." },
+            { name: "Таисия Львовна", text: "Довольна, всё хорошо." },
+            { name: "Вячеслав Данилович", text: "Всё чётко, +." },
+            { name: "Вероника Артёмовна", text: "Нормально, всё получила." },
+            { name: "Захар Ильич", text: "Быстро, без вопросов." },
+            { name: "Элина Маратовна", text: "Всё отлично, спасибо." },
+            { name: "Данил Егорович", text: "Ок, претензий нет." },
+            { name: "Клавдия Никитична", text: "Всё хорошо, спасибо." },
+            { name: "Платон Владиславович", text: "Чётко и по делу." },
+            { name: "Милана Фёдоровна", text: "Довольна, рекомендую." },
+            { name: "Гавриил Семёнович", text: "Нормально, всё на месте." },
+            { name: "Регина Олеговна", text: "Быстро ответили, всё устроило." },
+            { name: "Семён Аркадьевич", text: "Всё хорошо, спасибо." },
+            { name: "Жанна Валентиновна", text: "Без проблем, всё чётко." },
+            { name: "Харитон Глебович", text: "Ок, как и договаривались." },
+            { name: "Ульяна Ярославовна", text: "Всё отлично, благодарю." },
+            { name: "Лев Степанович", text: "Норм, рекомендую." },
+            { name: "Агата Романовна", text: "Всё быстро и чётко." },
+            { name: "Анатолий Вениаминович", text: "Нормально, доволен." },
+            { name: "Евдокия Ильинична", text: "Всё хорошо, спасибо." },
+            { name: "Фома Григорьевич", text: "Без задержек, всё ок." },
+            { name: "Лилия Рамилевна", text: "Чётко, спасибо." },
+            { name: "Тихон Мирославович", text: "Всё как в описании." },
+            { name: "Василиса Дмитриевна", text: "Довольна, всё получила." },
+            { name: "Прохор Алексеевич", text: "Быстро, норм." },
+            { name: "Тамила Ренатовна", text: "Всё хорошо, рекомендую." },
+            { name: "Макар Евгеньевич", text: "Ок, вопросов нет." },
+            { name: "Злата Павловна", text: "Нормально, спасибо." },
+            { name: "Богдан Николаевич", text: "Чётко, без лишнего." },
+            { name: "Ангелина Сергеевна", text: "Всё устроило, благодарю." },
+            { name: "Назар Олегович", text: "Всё быстро и чётко." },
+            { name: "Майя Анатольевна", text: "Хорошо, всё как надо." },
+            { name: "Мирон Александрович", text: "Нормальный сервис, советую." },
+            { name: "Стефания Викторовна", text: "Всё отлично, спасибо большое." }
+        ];
+
+        const carouselEl = document.getElementById('reviewsCarousel');
+        const allContainerEl = document.getElementById('allReviewsContainer');
+
+        reviews.forEach(r => {
+            const card = document.createElement('div');
+            card.className = 'review-card';
+            card.innerHTML = `
+                <div class="review-top">
+                    <div class="review-avatar">${r.name.charAt(0)}</div>
+                    <div>
+                        <div class="review-name">${r.name}</div>
+                        <div class="review-stars">★★★★★</div>
+                    </div>
+                </div>
+                <div class="review-text">${r.text}</div>
+            `;
+            carouselEl.appendChild(card);
+
+            const item = document.createElement('div');
+            item.className = 'list-item';
+            item.innerHTML = `
+                <div class="icon-box" style="border-radius: 50%; font-size: 15px; font-weight: 700;">${r.name.charAt(0)}</div>
+                <div class="list-text">
+                    <div class="list-title">${r.name}</div>
+                    <div class="list-desc" style="color: #d1d1d6; font-size: 13px;">${r.text}</div>
+                </div>
+            `;
+            allContainerEl.appendChild(item);
+        });
+
+        function toggleAllReviews() {
+            haptic();
+            const isOpen = allContainerEl.classList.toggle('open');
+            const btn = document.getElementById('toggleReviewsBtn');
+            btn.textContent = isOpen ? 'Свернуть отзывы' : 'Показать все 100 отзывов';
+        }
+    </script>
+</body>
+</html>
